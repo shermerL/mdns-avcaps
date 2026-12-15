@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  quality:
+    name: Quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install development tools
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy --no-self-update
+          rustc +1.95.0 -Vv
+          cargo +1.95.0 -V
+          echo "Quality · $(rustc +1.95.0 -V) · $(rustc +1.95.0 -vV | sed -n 's/^host: //p')" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check formatting
+        run: cargo +1.95.0 fmt --all -- --check
+      - name: Check lints
+        run: cargo +1.95.0 clippy --workspace --all-targets --locked -- -D warnings
+      - name: Build documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo +1.95.0 doc --workspace --no-deps --locked
+      - name: Check for normal dependencies, including optional and target-specific ones
+        run: |
+          cargo +1.95.0 tree -p mdns-avcaps --edges normal --locked
+          cargo +1.95.0 metadata --format-version 1 --no-deps --locked |
+            jq -e '[.packages[] | select(.name == "mdns-avcaps")] |
+                   length == 1 and all(.[0].dependencies[]; .kind != null)'
+
+  test:
+    name: Test (${{ matrix.role }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: MSRV
+            rust: '1.85.0'
+          - role: Dev
+            rust: '1.95.0'
+    env:
+      RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install test toolchain
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target thumbv7em-none-eabi --no-self-update
+          rustc -Vv
+          cargo -V
+          echo "Test (${{ matrix.role }}) · $(rustc -V) · $(rustc -vV | sed -n 's/^host: //p') · thumbv7em-none-eabi" >> "$GITHUB_STEP_SUMMARY"
+      - name: Test the library, public API, shared vectors and examples
+        run: cargo test --workspace --locked -- --show-output
+      - name: Check the library without the standard library
+        run: cargo check -p mdns-avcaps --lib --target thumbv7em-none-eabi --locked
+
+  package:
+    name: Package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install both toolchains
+        run: |
+          for version in 1.85.0 1.95.0; do
+            rustup toolchain install "$version" --profile minimal --no-self-update
+            rustc "+$version" -Vv
+            cargo "+$version" -V
+            echo "Package · $(rustc "+$version" -V) · $(rustc "+$version" -vV | sed -n 's/^host: //p')" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Build one archive
+        run: |
+          cargo +1.95.0 package -p mdns-avcaps --list --locked
+          cargo +1.95.0 package -p mdns-avcaps --locked
+      - name: Inspect and test the same package offline
+        run: |
+          archives=(target/package/mdns-avcaps-*.crate)
+          test "${#archives[@]}" -eq 1
+          archive="$PWD/${archives[0]}"
+          sha256sum "$archive" | tee -a "$GITHUB_STEP_SUMMARY"
+          for version in 1.85.0 1.95.0; do
+            dir=$(mktemp -d)
+            tar -xzf "$archive" --strip-components=1 -C "$dir"
+            for license in LICENSE-MIT LICENSE-APACHE; do
+              for copy in "rust/$license" "$dir/$license"; do
+                test -f "$copy" && test ! -L "$copy" || exit 1
+                cmp "$license" "$copy"
+              done
+            done
+            cmp rust/README.md "$dir/README.md"
+            test -f "$dir/Cargo.lock"
+            test -f "$dir/tests/public_api.rs"
+            test -z "$(find "$dir" \( -name '*.tsv' -o -name codec_vectors.rs \) -print)"
+            (cd "$dir" && cargo "+$version" test --locked --offline)
+          done

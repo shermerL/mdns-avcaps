@@ -1,0 +1,14 @@
+[package]
+name = "mdns-avcaps"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+description = "Encode and decode audio and video capability declarations for DNS-SD TXT records."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/shermerL/mdns-avcaps"
+readme = "README.md"
+keywords = ["mdns", "dns-sd", "txt", "audio", "video"]
+categories = ["network-programming", "encoding", "no-std::no-alloc"]
+include = ["src/**", "tests/public_api.rs", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
