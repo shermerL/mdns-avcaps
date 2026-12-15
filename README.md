@@ -38,8 +38,15 @@ examples above.
 ## Implementations
 
 The [Rust library](rust/README.md) builds declarations, encodes and parses
-TXT values, and lets you query the advertised directions, codecs and sources.
-It uses only Rust's `core` library.
+TXT values, and finds common codecs in each direction. You can also query
+individual directions, codecs and sources. It uses only Rust's `core` library.
+
+Run the [camera and display example](rust/examples/camera_display.rs) from
+the repository root to see both directions and the effect of omitting codecs.
+
+```sh
+cargo run --locked -p mdns-avcaps --example camera_display
+```
 
 ## License
 
