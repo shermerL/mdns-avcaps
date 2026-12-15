@@ -34,3 +34,14 @@ Use [codec.tsv](test-vectors/codec.tsv) to test parsing and re-encoding,
 then [matching.tsv](test-vectors/matching.tsv) to check both directions.
 The `camera-display` and `camera-direction-only` rows reproduce both
 examples above.
+
+## Implementations
+
+The [Rust library](rust/README.md) builds declarations, encodes and parses
+TXT values, and lets you query the advertised directions, codecs and sources.
+It uses only Rust's `core` library.
+
+## License
+
+Choose either the [MIT License](LICENSE-MIT) or the
+[Apache License, Version 2.0](LICENSE-APACHE).
