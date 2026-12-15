@@ -100,13 +100,17 @@ assert!(Capabilities::from_txt_value(b"0000000000000000")?.is_empty());
 
 ## Use the library locally
 
-From a Cargo project beside a checkout of this repository, add the following
-dependency to your manifest.
+For a Cargo project next to a checkout named `mdns-avcaps`, add this
+dependency to your `Cargo.toml`. Adjust the path if your layout differs.
 
 ```toml
 [dependencies]
-mdns-avcaps = { path = "../mdns-avcaps/rust" }
+mdns-avcaps = { path = "../mdns-avcaps/rust", version = "=0.1.0-rc.1" }
 ```
+
+Cargo uses the local source and checks that its version matches the exact
+release candidate. If this version becomes available on crates.io, remove
+`path` and keep the exact version requirement to use the registry copy.
 
 See the [wire format](https://github.com/shermerL/mdns-avcaps/blob/194e1f182325178520a81e5295bfdc7dc60fa70c/spec/media-capabilities.md)
 and the shared [codec](https://github.com/shermerL/mdns-avcaps/blob/194e1f182325178520a81e5295bfdc7dc60fa70c/test-vectors/codec.tsv)
