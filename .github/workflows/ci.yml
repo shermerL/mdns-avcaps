@@ -73,6 +73,8 @@ jobs:
           echo "Test (${{ matrix.role }}) · $(rustc -V) · $(rustc -vV | sed -n 's/^host: //p') · thumbv7em-none-eabi" >> "$GITHUB_STEP_SUMMARY"
       - name: Test the library, public API, shared vectors and examples
         run: cargo test --workspace --locked -- --show-output
+      - name: Run the camera and display example
+        run: cargo run --locked -p mdns-avcaps --example camera_display
       - name: Check the library without the standard library
         run: cargo check -p mdns-avcaps --lib --target thumbv7em-none-eabi --locked
 
@@ -112,8 +114,13 @@ jobs:
               done
             done
             cmp rust/README.md "$dir/README.md"
+            cmp rust/examples/camera_display.rs "$dir/examples/camera_display.rs"
             test -f "$dir/Cargo.lock"
             test -f "$dir/tests/public_api.rs"
-            test -z "$(find "$dir" \( -name '*.tsv' -o -name codec_vectors.rs \) -print)"
-            (cd "$dir" && cargo "+$version" test --locked --offline)
+            test -z "$(find "$dir" \( -name '*.tsv' -o -name '*_vectors.rs' \) -print)"
+            (
+              cd "$dir"
+              cargo "+$version" test --locked --offline
+              cargo "+$version" run --locked --offline --example camera_display
+            )
           done

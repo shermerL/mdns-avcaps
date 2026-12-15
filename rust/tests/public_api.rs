@@ -1,4 +1,6 @@
-use mdns_avcaps::{AudioCodec, Capabilities, Media, ParseError, Source, TXT_KEY, VideoCodec};
+use mdns_avcaps::{
+    AudioCodec, Candidates, Capabilities, Media, ParseError, Source, TXT_KEY, VideoCodec,
+};
 use std::{collections::HashSet, fmt::Debug, hash::Hash};
 
 // These positions come from the wire format, independently of the implementation.
@@ -213,6 +215,7 @@ fn public_traits_and_normalized_identity() {
     fn value<T: Debug + Copy + Eq + Hash>() {}
     fn error<T: core::error::Error + Copy + Eq>() {}
     value::<Capabilities>();
+    value::<Candidates>();
     value::<Media>();
     value::<Source>();
     value::<AudioCodec>();
@@ -227,4 +230,90 @@ fn public_traits_and_normalized_identity() {
     let hex = ParseError::InvalidHex.to_string();
     assert!(!length.is_empty() && !hex.is_empty());
     assert_ne!(length, hex);
+}
+
+#[test]
+fn each_family_matches_only_in_its_advertised_direction() {
+    let empty = Capabilities::new();
+    for (codec, ..) in VIDEO {
+        let sender = empty.send_video([codec]);
+        let receiver = empty.recv_video([codec]);
+        let candidates = sender.match_receiver(&receiver);
+        assert!(!candidates.is_empty());
+        assert!(candidates.video().eq([codec]));
+        assert_eq!(candidates.audio().next(), None);
+        assert!(receiver.match_receiver(&sender).is_empty());
+    }
+    for (codec, ..) in AUDIO {
+        let sender = empty.send_audio([codec]);
+        let receiver = empty.recv_audio([codec]);
+        let candidates = sender.match_receiver(&receiver);
+        assert!(!candidates.is_empty());
+        assert_eq!(candidates.video().next(), None);
+        assert!(candidates.audio().eq([codec]));
+        assert!(receiver.match_receiver(&sender).is_empty());
+    }
+}
+
+#[test]
+fn matches_are_ordered_by_family_and_independent_of_sources() {
+    let a = Capabilities::new()
+        .send_video([
+            VideoCodec::AV1,
+            VideoCodec::H264,
+            VideoCodec::VP8,
+            VideoCodec::AV1,
+        ])
+        .send_audio([AudioCodec::PCMA, AudioCodec::Opus])
+        .recv_audio([AudioCodec::AAC]);
+    let b = Capabilities::new()
+        .recv_video([VideoCodec::AV1, VideoCodec::VP9, VideoCodec::H264])
+        .recv_audio([AudioCodec::Opus, AudioCodec::PCMA])
+        .send_audio([AudioCodec::AAC, AudioCodec::Opus]);
+
+    let forward = a.match_receiver(&b);
+    assert!(forward.video().eq([VideoCodec::H264, VideoCodec::AV1]));
+    assert!(forward.audio().eq([AudioCodec::Opus, AudioCodec::PCMA]));
+    let reverse = b.match_receiver(&a);
+    assert_eq!(reverse.video().next(), None);
+    assert!(reverse.audio().eq([AudioCodec::AAC]));
+
+    let with_sources = a.sources([Source::Camera, Source::Mic]);
+    assert_eq!(with_sources.match_receiver(&b), forward);
+    assert_eq!(b.match_receiver(&with_sources), reverse);
+    assert_ne!(forward, reverse);
+}
+
+#[test]
+fn directions_and_unusable_bits_cannot_create_candidates() {
+    let sender = Capabilities::new()
+        .send_video([VideoCodec::H264])
+        .send_audio([AudioCodec::Opus]);
+    let receiver = Capabilities::new()
+        .recv_video([VideoCodec::H264])
+        .recv_audio([AudioCodec::Opus]);
+    let directions = Capabilities::new().recv([Media::Video, Media::Audio]);
+    let sources = Capabilities::new().sources([Source::Screen, Source::SystemAudio]);
+    assert!(sender.match_receiver(&directions).is_empty());
+    assert!(sources.match_receiver(&receiver).is_empty());
+    assert!(Capabilities::new().match_receiver(&receiver).is_empty());
+    assert!(sender.match_receiver(&Capabilities::new()).is_empty());
+
+    // The video send bit and audio receive bit are missing. The other
+    // direction for each medium still has a complete declaration.
+    let partial = Capabilities::from_bits(0x0000_0001_0101_0106);
+    let to_partial = sender.match_receiver(&partial);
+    assert!(to_partial.video().eq([VideoCodec::H264]));
+    assert_eq!(to_partial.audio().next(), None);
+    let from_partial = partial.match_receiver(&receiver);
+    assert_eq!(from_partial.video().next(), None);
+    assert!(from_partial.audio().eq([AudioCodec::Opus]));
+
+    // Matching reserved positions in both media carry no claims.
+    let reserved_send = Capabilities::from_bits(0x0000_0000_8000_4005);
+    let reserved_recv = Capabilities::from_bits(0x0000_0080_0040_000a);
+    let result = reserved_send.match_receiver(&reserved_recv);
+    assert!(result.is_empty());
+    assert_eq!(result.video().next(), None);
+    assert_eq!(result.audio().next(), None);
 }

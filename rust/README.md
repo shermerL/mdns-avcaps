@@ -1,6 +1,6 @@
 # mdns-avcaps
 
-Build and read audio and video capability declarations for DNS-SD TXT
+Build, read and match audio and video capability declarations in DNS-SD TXT
 records. The library uses `core` only and needs no allocator. Your application
 supplies the capabilities and handles discovery.
 
@@ -51,6 +51,33 @@ assert_eq!(unspecified.recv_video_codecs().next(), None);
 The decoder clears reserved bits and discards codecs and sources whose
 direction is missing. Iteration follows bit order and implies no preference.
 A declaration alone cannot tell you whether a stream is active or playable.
+
+## Find common codecs
+
+Call `match_receiver` on the sender. The returned `Candidates` lists the
+families advertised for sending at one end and receiving at the other.
+Swap the declarations to check the reverse direction. Sources do not affect
+the result.
+
+```rust
+use mdns_avcaps::{AudioCodec, Capabilities, VideoCodec};
+
+let camera = Capabilities::from_txt_value(b"0000000001001165")?;
+let display = Capabilities::from_txt_value(b"000000010003000a")?;
+let candidates = camera.match_receiver(&display);
+assert!(candidates.video().eq([VideoCodec::H264]));
+assert!(candidates.audio().eq([AudioCodec::Opus]));
+assert!(display.match_receiver(&camera).is_empty());
+
+let direction_only = Capabilities::from_txt_value(b"0000000000000002")?;
+assert!(camera.match_receiver(&direction_only).is_empty());
+# Ok::<(), mdns_avcaps::ParseError>(())
+```
+
+The application can still try to connect if neither medium has a known
+candidate. When a family matches, the peers still need to agree on details
+such as the H264 profile. Run the complete example from the workspace or
+the unpacked crate with `cargo run --locked --example camera_display`.
 
 ## Handle missing and invalid values
 

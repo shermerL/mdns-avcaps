@@ -382,4 +382,62 @@ impl Capabilities {
             .into_iter()
             .filter(|&source| self.has_source(source))
     }
+
+    /// Intersects this declaration's send codecs with `receiver`'s receive codecs.
+    ///
+    /// Video and audio are matched independently. A direction without codecs
+    /// contributes no candidates. Sources have no effect on the result.
+    /// Call `receiver.match_receiver(self)` to check the reverse direction.
+    #[must_use]
+    pub fn match_receiver(&self, receiver: &Self) -> Candidates {
+        // Both declarations already exclude codecs without a direction.
+        // Align the receive fields with the corresponding send fields.
+        let sending = self.bits & (VIDEO_SEND_CODECS | AUDIO_SEND_CODECS);
+        let receiving = receiver.bits >> RECV_OFFSET;
+        Candidates {
+            codecs: sending & receiving,
+        }
+    }
+}
+
+/// Codec families shared by a sender and a receiver in one direction.
+///
+/// [`Capabilities::match_receiver`] returns an owned result. Each iterator
+/// yields every common family once in ascending bit order. This order implies
+/// no preference. The application selects codecs and negotiates parameters.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Candidates {
+    codecs: u64,
+}
+
+impl Candidates {
+    /// Iterates over the common video codec families.
+    pub fn video(&self) -> impl Iterator<Item = VideoCodec> {
+        VideoCodec::ALL
+            .into_iter()
+            .filter(|codec| self.codecs & codec.send_mask() != 0)
+    }
+
+    /// Iterates over the common audio codec families.
+    pub fn audio(&self) -> impl Iterator<Item = AudioCodec> {
+        AudioCodec::ALL
+            .into_iter()
+            .filter(|codec| self.codecs & codec.send_mask() != 0)
+    }
+
+    /// Returns true if neither medium has a common advertised codec.
+    /// An empty result still allows the application to try connecting.
+    pub fn is_empty(&self) -> bool {
+        self.codecs == 0
+    }
+}
+
+impl fmt::Debug for Candidates {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Candidates { video: ")?;
+        f.debug_list().entries(self.video()).finish()?;
+        f.write_str(", audio: ")?;
+        f.debug_list().entries(self.audio()).finish()?;
+        f.write_str(" }")
+    }
 }
