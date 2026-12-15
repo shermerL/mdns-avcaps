@@ -1,0 +1,36 @@
+# mdns-avcaps
+
+Which codecs could a camera use to stream to a nearby display? If both
+devices use the same DNS-SD service convention, they can advertise their
+audio and video capabilities in one optional TXT property.
+
+| Device | TXT property | What the device advertises |
+| --- | --- | --- |
+| Camera A | `caps=0000000001001165` | Can send H264 or AV1 video and opus audio. Offers a camera and a microphone. |
+| Display B | `caps=000000010003000a` | Can receive H264 or H265 video and opus audio. |
+
+Count bits from the right, starting at zero. Use the
+[bit assignments](spec/media-capabilities.md#bit-assignments) to check each value.
+
+- A sets bits 0 and 2 to send video and audio, 5 and 6 for its sources,
+  8 and 12 for H264 and AV1, and 24 for opus.
+- B sets bits 1 and 3 to receive video and audio, 16 and 17 for H264 and
+  H265, and 32 for opus.
+
+For **A to B**, the common families are **H264** and **opus**. For **B to A**,
+both sets are empty because B lists no send codecs.
+
+Now change only B's property to `caps=0000000000000002`. Bit 1 says B
+can receive video, but B names no codec. All four sets are now empty.
+
+The application can still try to connect. Even when a family matches,
+the peers need to agree on details such as the H264 profile and confirm
+permission to stream.
+
+## Check an implementation
+
+Read the [wire format and matching rules](spec/media-capabilities.md).
+Use [codec.tsv](test-vectors/codec.tsv) to test parsing and re-encoding,
+then [matching.tsv](test-vectors/matching.tsv) to check both directions.
+The `camera-display` and `camera-direction-only` rows reproduce both
+examples above.
