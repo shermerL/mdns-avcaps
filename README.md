@@ -41,6 +41,9 @@ The [Rust library](rust/README.md) builds declarations, encodes and parses
 TXT values, and finds common codecs in each direction. You can also query
 individual directions, codecs and sources. It uses only Rust's `core` library.
 
+See the [local setup instructions](rust/README.md#use-the-library-locally)
+and the [changelog](CHANGELOG.md) for the first release candidate.
+
 Run the [camera and display example](rust/examples/camera_display.rs) from
 the repository root to see both directions and the effect of omitting codecs.
 
