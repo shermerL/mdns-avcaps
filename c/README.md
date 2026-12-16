@@ -1,4 +1,4 @@
-# Media capabilities in C
+# Media capabilities in C and C++
 
 Use the [C99 API](include/mdns_avcaps.h) to advertise a device's send and
 receive capabilities and find candidate codecs for each direction. The
@@ -41,6 +41,51 @@ c++ -std=c++11 -I c/include c/tests/consumers/direct.cpp mdns_avcaps.o -o direct
 ./direct
 ```
 
+## Use the C++11 wrapper
+
+Place [mdns_avcaps.hpp](include/mdns_avcaps.hpp) alongside the C header.
+Compile the implementation as C, then link the object with the
+[C++ example](examples/camera_display.cpp). The wrapper needs no C++
+standard library headers, exceptions or RTTI.
+
+```sh
+cc -std=c99 -I c/include -c c/src/mdns_avcaps.c -o mdns_avcaps.o
+c++ -std=c++11 -I c/include c/examples/camera_display.cpp mdns_avcaps.o -o camera_display_cpp
+./camera_display_cpp
+```
+
+Use a builder to replace a declaration in one operation. For example, this
+function advertises a camera and a microphone with one codec each.
+
+```cpp
+#include "mdns_avcaps.hpp"
+
+mdns_avcaps::Status advertise(mdns_avcaps::Capabilities& camera)
+{
+    using namespace mdns_avcaps;
+    return Builder{}
+        .add_source(Source::Camera)
+        .add_source(Source::Mic)
+        .add_send_video(VideoCodec::H264)
+        .add_send_audio(AudioCodec::Opus)
+        .build(camera);
+}
+```
+
+Check the returned `Status`. The builder stops at the first error and
+`build` leaves the destination unchanged on failure. To extend an existing
+declaration, use its individual `add_*` methods and check each result.
+
+`Capabilities::from_txt_value` accepts either a pointer and length or a
+`TxtValue`. Both overloads update the output reference only on success.
+Apply the same rules for missing or malformed records as in C.
+
+For a given sender and receiver, iterate over
+`sender.match_receiver(receiver).video()` and
+`sender.match_receiver(receiver).audio()`. Each range and iterator owns
+a snapshot, so changing either declaration leaves existing iterations intact.
+The order follows the protocol bit table and conveys no preference.
+
 ## Exchange a TXT value
 
 1. Start with `mdns_avcaps_t local = {0};`. Call an `mdns_avcaps_add_*`
@@ -73,11 +118,12 @@ an available stream and agreement on codec parameters. See the
 ## Check a toolchain
 
 Run `bash c/tests/host.sh` from the repository root with `CC` and `CXX` set
-to compatible compilers. This runs C99 and C11 tests, both shared vector
-tables, the example and a C++11 caller. Extra flags such as `-m32` apply
-to both compilers and require matching system libraries.
+to compatible compilers. This runs the C99 and C11 tests, both
+examples, a direct C++ caller and the C++11 wrapper tests. Both languages
+read the shared vector tables. Extra flags such as `-m32` apply to both
+compilers and require matching system libraries.
 
 With Clang, LLD and LLVM tools on the path, `bash c/tests/link.sh` checks
-freestanding Cortex-M0, Cortex-M4 and RV32IMAC links. It reports section
-sizes and compiler estimates for individual stack frames. These probes omit
+freestanding Cortex-M0, Cortex-M4 and RV32IMAC links for C and C++.
+It reports section sizes and compiler estimates for individual stack frames. These probes omit
 board startup and do not measure total stack use or execution on hardware.

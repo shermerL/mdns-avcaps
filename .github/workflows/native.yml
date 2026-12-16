@@ -2,7 +2,6 @@ name: Native
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
@@ -43,7 +42,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-multilib g++-multilib
-      - name: Run C99, C11 and C++ consumer tests
+      - name: Run C99, C11 and C++11 tests and examples
         run: |
           uname -m
           if [[ $EXPECT_BITS == 32 ]]; then
