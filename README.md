@@ -37,6 +37,15 @@ examples above.
 
 ## Implementations
 
+### C
+
+The [C99 implementation](c/README.md) provides a
+[header](c/include/mdns_avcaps.h) and a [C source file](c/src/mdns_avcaps.c).
+C and C++ callers can build, parse and match the same declarations.
+Run the [C example](c/README.md#run-the-example) with a C compiler.
+
+### Rust
+
 The [Rust library](rust/README.md) builds declarations, encodes and parses
 TXT values, and finds common codecs in each direction. You can also query
 individual directions, codecs and sources. It uses only Rust's `core` library.
