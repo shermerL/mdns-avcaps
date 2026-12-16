@@ -115,6 +115,80 @@ application free to try a connection. A match still requires permissions,
 an available stream and agreement on codec parameters. See the
 [wire format and matching rules](../spec/media-capabilities.md).
 
+## Build with CMake
+
+The [CMake project](CMakeLists.txt) in this directory requires CMake 3.16
+or later. By default it builds a single static library using only a C
+compiler. Both C and C++ consumers link `mdns_avcaps::mdns_avcaps`.
+The build uses local sources and does not download dependencies.
+
+### Use a checkout
+
+If the checkout lives at `vendor/mdns-avcaps` in your project, add the
+following after defining your application target `app`. Enable C in your
+project so CMake can compile the core. A mixed C and C++ application can
+use `project(my_app LANGUAGES C CXX)`.
+
+```cmake
+add_subdirectory(vendor/mdns-avcaps/c)
+target_link_libraries(app PRIVATE mdns_avcaps::mdns_avcaps)
+```
+
+The target stays static when the parent sets `BUILD_SHARED_LIBS`. If a
+shared library needs position-independent code, set
+`set_property(TARGET mdns_avcaps PROPERTY POSITION_INDEPENDENT_CODE ON)`
+after `add_subdirectory`. The application sets its own compiler options.
+For a C++ target using the wrapper, request at least C++11 with
+`target_compile_features(app PRIVATE cxx_std_11)`.
+
+### Install and use the library
+
+From the repository root, build and install into a local prefix. Keep the
+two license files at the root of the checkout.
+
+```sh
+cmake -S c -B build/native -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/install"
+cmake --build build/native --config Release
+cmake --install build/native --config Release
+```
+
+The installation includes the static archive, both headers, CMake package
+files and both licenses. Move the whole prefix together. Keep the install
+subdirectories relative to the prefix. Use a separate installation for
+each target ABI.
+
+In a separate C or C++ project, define `app` and use the installed package
+instead of adding the source directory. A C++-only consumer needs no C
+compiler for the installed archive.
+
+```cmake
+find_package(mdns_avcaps CONFIG REQUIRED)
+target_link_libraries(app PRIVATE mdns_avcaps::mdns_avcaps)
+```
+
+Configure that project with `-DCMAKE_PREFIX_PATH=/path/to/install` pointing
+to the current location of the prefix.
+
+### Options
+
+| Option | Standalone | Subdirectory | Effect when enabled |
+| --- | --- | --- | --- |
+| `MDNS_AVCAPS_INSTALL` | ON | OFF | Generate installation rules |
+| `MDNS_AVCAPS_BUILD_TESTS` | OFF | OFF | Build C tests using the repository fixtures |
+| `MDNS_AVCAPS_BUILD_EXAMPLES` | OFF | OFF | Build the C camera and display example |
+
+To run the C tests from a checkout, use a separate host build directory.
+
+```sh
+cmake -S c -B build/tests -DMDNS_AVCAPS_BUILD_TESTS=ON -DMDNS_AVCAPS_BUILD_EXAMPLES=ON
+cmake --build build/tests --config Release
+(cd build/tests && ctest -C Release --output-on-failure)
+```
+
+For a cross build, supply your toolchain with `-DCMAKE_TOOLCHAIN_FILE=...`
+and leave examples and tests off. The library build does not run target
+binaries.
+
 ## Check a toolchain
 
 Run `bash c/tests/host.sh` from the repository root with `CC` and `CXX` set
@@ -127,3 +201,9 @@ With Clang, LLD and LLVM tools on the path, `bash c/tests/link.sh` checks
 freestanding Cortex-M0, Cortex-M4 and RV32IMAC links for C and C++.
 It reports section sizes and compiler estimates for individual stack frames. These probes omit
 board startup and do not measure total stack use or execution on hardware.
+
+On Linux, `bash c/tests/cmake.sh` verifies a C-only build, a shared-library
+host, an ARM cross build and separate C and C++ consumers of a relocated
+installation. Use a single-configuration generator with CMake, CTest, a
+host C/C++ toolchain, Clang with ARM support and the `file` utility.
+Set `CROSS_BIN` to a separate LLVM bin directory if needed for the ARM build.

@@ -43,6 +43,8 @@ The [C99 implementation](c/README.md) provides a
 [header](c/include/mdns_avcaps.h) and a [C source file](c/src/mdns_avcaps.c).
 C and C++ callers can build, parse and match the same declarations.
 Run the [C example](c/README.md#run-the-example) with a C compiler.
+For C and C++ projects using [CMake](c/README.md#build-with-cmake), link
+the static target `mdns_avcaps::mdns_avcaps` from a checkout or installation.
 
 ### C++
 
