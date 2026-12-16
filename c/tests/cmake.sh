@@ -50,14 +50,17 @@ run_consumer() {
     if [[ -n "${CROSS_BIN:-}" ]]; then
         export PATH="$CROSS_BIN:$PATH"
     fi
+    # Older CMake versions may search only for target-prefixed binutils.
+    archiver=$(command -v llvm-ar)
+    ranlib=$(command -v llvm-ranlib)
     cmake -S "$src/c" -B "$work/cross" -DCMAKE_SYSTEM_NAME=Generic \
         -DCMAKE_C_COMPILER=clang -DCMAKE_C_COMPILER_TARGET=arm-none-eabi \
+        -DCMAKE_AR:FILEPATH="$archiver" -DCMAKE_RANLIB:FILEPATH="$ranlib" \
         -DCMAKE_C_FLAGS="-mcpu=cortex-m0 -mthumb -ffreestanding" \
         -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
     cmake --build "$work/cross"
-    test -s "$work/cross/libmdns_avcaps.a"
-    find "$work/cross" -type f \( -name 'mdns_avcaps.c.o' -o -name 'mdns_avcaps.c.obj' \) \
-        -exec file {} + | grep -E 'ELF 32-bit.*ARM'
+    "$archiver" p "$work/cross/libmdns_avcaps.a" > "$work/arm.o"
+    file "$work/arm.o" | grep -E 'ELF 32-bit.*ARM'
 )
 
 # Check the complete installation before hiding the source and build trees.

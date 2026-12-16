@@ -205,5 +205,6 @@ board startup and do not measure total stack use or execution on hardware.
 On Linux, `bash c/tests/cmake.sh` verifies a C-only build, a shared-library
 host, an ARM cross build and separate C and C++ consumers of a relocated
 installation. Use a single-configuration generator with CMake, CTest, a
-host C/C++ toolchain, Clang with ARM support and the `file` utility.
+host C/C++ toolchain, Clang with ARM support, `llvm-ar`, `llvm-ranlib` and
+the `file` utility.
 Set `CROSS_BIN` to a separate LLVM bin directory if needed for the ARM build.
