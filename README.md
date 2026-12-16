@@ -44,6 +44,12 @@ The [C99 implementation](c/README.md) provides a
 C and C++ callers can build, parse and match the same declarations.
 Run the [C example](c/README.md#run-the-example) with a C compiler.
 
+### C++
+
+The [C++11 header](c/include/mdns_avcaps.hpp) adds scoped enums, a builder
+and range-based iteration. Link the same C object as above.
+See the [C++ example and build commands](c/README.md#use-the-c11-wrapper).
+
 ### Rust
 
 The [Rust library](rust/README.md) builds declarations, encodes and parses

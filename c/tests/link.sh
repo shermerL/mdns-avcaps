@@ -10,19 +10,24 @@ check_target() {
     local target=$1
     shift
     echo "$target $*"
-    local flags=("$@" -std=c99 -Oz -ffreestanding -fstack-usage -fno-unwind-tables
+    local flags=("$@" -Oz -ffreestanding -fstack-usage -fno-unwind-tables
                  -fno-asynchronous-unwind-tables -Wall -Wextra -Wpedantic -Werror
                  -ffunction-sections -fdata-sections -I c/include)
-    clang "${flags[@]}" -c c/src/mdns_avcaps.c -o "$build/core.o"
-    clang "${flags[@]}" -c c/tests/consumers/probe.c -o "$build/probe.o"
-    cat "$build/core.su" "$build/probe.su"
+    clang -std=c99 "${flags[@]}" -c c/src/mdns_avcaps.c -o "$build/core.o"
+    clang -std=c99 "${flags[@]}" -c c/tests/consumers/probe.c -o "$build/probe.o"
+    clang++ -std=c++11 -fno-exceptions -fno-rtti -nostdinc++ "${flags[@]}" \
+        -c c/tests/consumers/probe.cpp -o "$build/wrapper.o"
+    cat "$build/core.su" "$build/probe.su" "$build/wrapper.su"
 
-    # Keep the whole API for the last measurement, even unused entry points.
-    for entry in baseline codec claims matching; do
+    # Keep the whole C API for both full measurements.
+    for entry in baseline codec claims matching wrapper; do
         local image="$build/$target-$entry.elf"
-        local gc=--gc-sections
-        if [[ $entry == matching ]]; then gc=--no-gc-sections; fi
-        ld.lld --fatal-warnings "$gc" -e "$entry" "$build/probe.o" "$build/core.o" -o "$image"
+        local gc=--gc-sections probe=probe.o
+        case "$entry" in
+            matching) gc=--no-gc-sections ;;
+            wrapper) gc=--no-gc-sections; probe=wrapper.o ;;
+        esac
+        ld.lld --fatal-warnings "$gc" -e "$entry" "$build/$probe" "$build/core.o" -o "$image"
         llvm-nm --undefined-only "$image" > "$build/undefined"
         cat "$build/undefined"
         test ! -s "$build/undefined"
