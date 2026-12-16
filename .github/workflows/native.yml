@@ -68,3 +68,33 @@ jobs:
           sudo apt-get install -y clang lld llvm
       - name: Link without a system runtime and report section and stack sizes
         run: bash c/tests/link.sh
+
+  cmake:
+    name: CMake (${{ matrix.version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["3.16.8", "system"]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Ensure LLVM archive tools are available
+        run: |
+          if ! command -v llvm-ar || ! command -v llvm-ranlib; then
+            sudo apt-get update
+            sudo apt-get install -y llvm
+          fi
+      - name: Install minimum CMake in a temporary directory
+        if: matrix.version == '3.16.8'
+        run: |
+          tools="$RUNNER_TEMP/cmake-3.16"
+          echo 'cmake==3.16.8 --hash=sha256:8c306e79ae04d7596ef39b6148849a45f23bbf18b126f049a4fc51040252e108' > "$tools.txt"
+          python3 -m pip install --only-binary=:all: --no-deps --require-hashes \
+            --target "$tools" -r "$tools.txt"
+          "$tools/cmake/data/bin/cmake" --version | grep -Fx 'cmake version 3.16.8'
+          echo "$tools/cmake/data/bin" >> "$GITHUB_PATH"
+      - name: Build, cross-compile, relocate and consume the static library
+        run: bash c/tests/cmake.sh
